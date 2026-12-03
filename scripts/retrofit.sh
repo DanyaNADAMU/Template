@@ -1,76 +1,236 @@
 #!/bin/sh
-set -e
+# Bring a repository up to the standard baseline.
+#
+# Deliberately mechanical. A tool that silently rewrites prose it did not write
+# destroys the one thing a rules file is for, so this script only touches
+# structure: files, hooks, front-matter fields, and empty directories.
+#
+# Usage:
+#   retrofit.sh <repo> [--class service|artifact|content] [--with-localization]
+#   retrofit.sh <repo> --upgrade-ruleset [--ruleset N]
+#
+# Modes:
+#   (default)          initial baseline for a repository that has no rules yet
+#   --upgrade-ruleset  bump an existing repository to the current ruleset
+set -eu
 
-TARGET="$1"
+TARGET=""
+MODE="init"
+CLASS="content"
+LOCALIZATION=0
+RULESET=2
 
-if [ -z "$TARGET" ] || [ ! -d "$TARGET/.git" ]; then
-    echo "Usage: $0 /path/to/target/git-repo"
-    exit 1
-fi
-
-TEMPLATE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-
-echo "==> Retrofitting $TARGET to standard baseline..."
-
-# 1. Copy hooks
-mkdir -p "$TARGET/.githooks"
-cp "$TEMPLATE_DIR/.githooks/"* "$TARGET/.githooks/"
-chmod +x "$TARGET/.githooks/"*
-
-# 2. Copy CI workflows
-# Container services take all three (build, release, ots-cron);
-# non-container repositories (Keys, Infra) keep only ots-cron.yml.
-mkdir -p "$TARGET/.github/workflows"
-cp "$TEMPLATE_DIR/.github/workflows/ots-cron.yml" "$TARGET/.github/workflows/"
-if [ -f "$TARGET/Containerfile" ] || [ -f "$TARGET/Dockerfile" ] || [ -d "$TARGET/container" ]; then
-    cp "$TEMPLATE_DIR/.github/workflows/build.yml" "$TARGET/.github/workflows/"
-    cp "$TEMPLATE_DIR/.github/workflows/release.yml" "$TARGET/.github/workflows/"
-    echo "  [+] Added build/release/ots-cron workflows (container service)"
-else
-    echo "  [+] Added ots-cron workflow only (no container image)"
-fi
-
-# 3. Copy signers & security policy
-cp "$TEMPLATE_DIR/.allowed_signers" "$TARGET/.allowed_signers"
-[ ! -f "$TARGET/SECURITY.md" ] && cp "$TEMPLATE_DIR/SECURITY.md" "$TARGET/SECURITY.md"
-
-# 4. Copy standard CHANGELOG.md if absent
-if [ ! -f "$TARGET/CHANGELOG.md" ]; then
-    cp "$TEMPLATE_DIR/CHANGELOG.md" "$TARGET/CHANGELOG.md"
-    echo "  [+] Added initial CHANGELOG.md"
-fi
-
-# 5. Copy release automation & release gate check scripts
-mkdir -p "$TARGET/scripts"
-cp "$TEMPLATE_DIR/scripts/release-check.sh" "$TARGET/scripts/"
-cp "$TEMPLATE_DIR/scripts/release.sh" "$TARGET/scripts/"
-chmod +x "$TARGET/scripts/release-check.sh" "$TARGET/scripts/release.sh"
-
-# 6. Configure Git hooks and signing
-# Use the signing key from the active environment ($HOME), not a hardcoded
-# root path — retrofit runs as a regular user on native workstations.
-SIGNING_KEY="${HOME}/.ssh/danya-git.pub"
-if [ ! -f "$SIGNING_KEY" ]; then
-    echo "ERROR: signing key not found at $SIGNING_KEY" >&2
-    echo "Provide the danya-git Ed25519 public key before retrofitting." >&2
-    exit 1
-fi
-(
-    cd "$TARGET"
-    git config core.hooksPath .githooks
-    git config commit.gpgsign true
-    git config tag.gpgsign true
-    git config gpg.format ssh
-    git config user.signingkey "$SIGNING_KEY"
-    git config gpg.ssh.allowedSignersFile .allowed_signers
-)
-
-# 7. Scaffold documentation layout
-for dir in architecture adr plans ideas ru en; do
-    mkdir -p "$TARGET/docs/$dir"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --class) CLASS=$2; shift 2 ;;
+        --with-localization) LOCALIZATION=1; shift ;;
+        --upgrade-ruleset) MODE="upgrade"; shift ;;
+        --ruleset) RULESET=$2; shift 2 ;;
+        -*) echo "retrofit: unknown option $1" >&2; exit 2 ;;
+        *) TARGET=$1; shift ;;
+    esac
 done
-if [ ! -f "$TARGET/docs/adr/template.md" ]; then
-    cp -r "$TEMPLATE_DIR/docs/" "$TARGET/"
+
+[ -n "$TARGET" ] && [ -d "$TARGET/.git" ] || {
+    echo "Usage: $0 <repo> [--class service|artifact|content] [--with-localization]" >&2
+    echo "       $0 <repo> --upgrade-ruleset [--ruleset N]" >&2
+    exit 2
+}
+
+TEMPLATE_DIR=$(cd "$(dirname "$0")/.." && pwd)
+
+# The measurement tooling lives in Agent (its source of truth) and is copied
+# from there, never duplicated into Template: two copies of a budget script
+# would drift exactly like two copies of a rule.
+if [ -z "${TOOLS_DIR:-}" ]; then
+    for candidate in "$TEMPLATE_DIR/../Agent/scripts" "/Projects/Agent/scripts" "$HOME/Projects/Agent/scripts"; do
+        [ -d "$candidate" ] && { TOOLS_DIR=$candidate; break; }
+    done
+    TOOLS_DIR=${TOOLS_DIR:-}
 fi
 
-echo "==> Retrofit completed! Files added to $TARGET. Activate with a commit."
+# --- git identity, hooks and signing ---------------------------------------
+
+install_git_config() {
+    key="${HOME}/.ssh/danya-git.pub"
+    [ -f "$key" ] || key="${HOME}/.ssh/private/danya-git.pub"
+    if [ ! -f "$key" ]; then
+        echo "ERROR: danya-git public key not found under ~/.ssh" >&2
+        exit 1
+    fi
+    (
+        cd "$TARGET"
+        git config core.hooksPath .githooks
+        git config commit.gpgsign true
+        git config tag.gpgsign true
+        git config gpg.format ssh
+        git config user.signingkey "$key"
+        git config gpg.ssh.allowedSignersFile .allowed_signers
+    )
+}
+
+# --- mechanical content -----------------------------------------------------
+
+copy_hooks() {
+    mkdir -p "$TARGET/.githooks"
+    cp "$TEMPLATE_DIR/.githooks/"* "$TARGET/.githooks/"
+    chmod +x "$TARGET/.githooks/"*
+}
+
+copy_wf() {
+    # Optional source files must not abort the run under `set -e`.
+    if [ -f "$TEMPLATE_DIR/.github/workflows/$1" ]; then
+        cp "$TEMPLATE_DIR/.github/workflows/$1" "$TARGET/.github/workflows/"
+    fi
+    return 0
+}
+
+copy_workflows() {
+    mkdir -p "$TARGET/.github/workflows"
+    copy_wf ots-cron.yml
+    # Container services build and release; everything else only anchors time.
+    if [ -f "$TARGET/Containerfile" ] || [ -f "$TARGET/Dockerfile" ] || [ -d "$TARGET/container" ]; then
+        copy_wf build.yml
+        copy_wf release.yml
+        copy_wf rollback.yml
+        echo "  [+] build/release/rollback/ots-cron workflows (container service)"
+    else
+        echo "  [+] ots-cron workflow only (no container image)"
+    fi
+    # Protection contract matching the project class: requiring a staging gate
+    # on a content repository would wedge every PR that has nothing to stage.
+    preset="$TEMPLATE_DIR/.github/protection-expected.${CLASS}.json"
+    if [ -f "$preset" ] && [ ! -f "$TARGET/.github/protection-expected.json" ]; then
+        cp "$preset" "$TARGET/.github/protection-expected.json"
+        echo "  [+] protection contract ($CLASS profile)"
+    fi
+    [ -f "$TARGET/.github/workflows/protection-audit.yml" ] || copy_wf protection-audit.yml
+}
+
+copy_scripts() {
+    mkdir -p "$TARGET/scripts"
+    for s in context-budget.sh repo-audit.sh adr-index.sh; do
+        if [ -f "$TOOLS_DIR/$s" ]; then
+            cp "$TOOLS_DIR/$s" "$TARGET/scripts/"
+        else
+            echo "  [!] $s not found in $TOOLS_DIR (set TOOLS_DIR)" >&2
+        fi
+    done
+    for s in release-check.sh release.sh; do
+        [ -f "$TEMPLATE_DIR/scripts/$s" ] && cp "$TEMPLATE_DIR/scripts/$s" "$TARGET/scripts/"
+    done
+    chmod +x "$TARGET/scripts/"*.sh 2>/dev/null || true
+}
+
+copy_docs() {
+    mkdir -p "$TARGET/docs/adr" "$TARGET/docs/plans"
+    [ -f "$TARGET/docs/adr/template.md" ] || cp "$TEMPLATE_DIR/docs/adr/template.md" "$TARGET/docs/adr/"
+    [ -f "$TARGET/docs/adr/README.md" ] || cp "$TEMPLATE_DIR/docs/adr/README.md" "$TARGET/docs/adr/"
+    [ -f "$TARGET/docs/plans/README.md" ] || printf '# Active plans\n\nOne file per multi-step change: `YYYY-MM-DD-<slug>.md`.\n' > "$TARGET/docs/plans/README.md"
+    if [ "$LOCALIZATION" -eq 1 ]; then
+        mkdir -p "$TARGET/docs/en" "$TARGET/docs/ru"
+    fi
+}
+
+remove_empty_retired_dirs() {
+    for d in ideas architecture; do
+        dir="$TARGET/docs/$d"
+        [ -d "$dir" ] || continue
+        # Only when empty: a directory holding real content is someone's work.
+        if [ -z "$(find "$dir" -type f ! -name README.md 2>/dev/null)" ]; then
+            rm -rf "$dir"
+            echo "  [-] removed retired docs/$d (empty)"
+        else
+            echo "  [!] kept docs/$d: it still holds files"
+        fi
+    done
+}
+
+copy_changelog_if_absent() {
+    [ -f "$TARGET/CHANGELOG.md" ] && return 0
+    cp "$TEMPLATE_DIR/CHANGELOG.md" "$TARGET/CHANGELOG.md"
+    echo "  [+] initial CHANGELOG.md"
+}
+
+# --- ruleset front-matter ---------------------------------------------------
+
+ruleset_state() {
+    f="$TARGET/AGENTS.md"
+    [ -f "$f" ] || { echo "absent"; return; }
+    if ! head -n 1 "$f" | grep -qx -- '---'; then
+        echo "unframed"
+        return
+    fi
+    awk '
+        NR == 1 { inside = 1; next }
+        inside && $0 == "---" { exit }
+        inside && /^ruleset:/ { found = 1 }
+        END { exit (found ? 0 : 1) }
+    ' "$f" && echo "marked" || echo "unmarked"
+}
+
+bump_ruleset() {
+    f="$TARGET/AGENTS.md"
+    # Replace in place when the field exists, insert before the closing fence
+    # when it does not. Appending at the end would reorder the front-matter and
+    # make every second run look like a change.
+    awk -v n="$RULESET" '
+        NR == 1 { inside = ($0 == "---"); print; next }
+        inside && /^ruleset:/ && !seen { print "ruleset: " n; seen = 1; next }
+        inside && $0 == "---" && !closed {
+            if (!seen) print "ruleset: " n
+            closed = 1; print; next
+        }
+        { print }
+    ' "$f" > "$f.new"
+    # Only replace when something actually changed, so a second run is a no-op
+    # and the "idempotent" promise is testable rather than aspirational.
+    if cmp -s "$f" "$f.new"; then
+        rm -f "$f.new"
+    else
+        mv "$f.new" "$f"
+    fi
+}
+
+# --- modes ------------------------------------------------------------------
+
+echo "==> Retrofitting $TARGET ($MODE, class=$CLASS)"
+
+case "$(ruleset_state)" in
+    marked)
+        bump_ruleset
+        echo "  [~] ruleset bumped to $RULESET"
+        ;;
+    unmarked)
+        # Front-matter exists but has no ruleset: safe to add a field.
+        bump_ruleset
+        echo "  [~] ruleset added to existing front-matter"
+        ;;
+    unframed|absent)
+        if [ "$MODE" = "upgrade" ]; then
+            echo "ERROR: $TARGET/AGENTS.md has no front-matter and this mode" >&2
+            echo "       refuses to guess. Rewrite it against the template first" >&2
+            echo "       (see skills/repo-upgrade), then rerun the upgrade." >&2
+            exit 1
+        fi
+        ;;
+esac
+
+copy_hooks
+copy_scripts
+copy_docs
+copy_workflows
+copy_changelog_if_absent
+remove_empty_retired_dirs
+install_git_config
+
+if [ "$MODE" = "init" ] && [ ! -f "$TARGET/AGENTS.md" ]; then
+    sed "s/^project: <Project>$/project: $(basename "$TARGET")/" \
+        "$TEMPLATE_DIR/AGENTS.md" > "$TARGET/AGENTS.md"
+    echo "  [+] AGENTS.md skeleton — fill in the bracketed sections"
+fi
+
+echo "==> Done. Review the diff, then commit."
+if [ "$MODE" = "upgrade" ]; then
+    echo "    Second run must report no changes (idempotent)."
+fi

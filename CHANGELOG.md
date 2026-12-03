@@ -20,6 +20,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `staging-gate` and `changelog-guard`; a content repository has nothing to
   deploy and requiring them would wedge every PR. Retrofit copies the matching
   preset to the live `protection-expected.json`.
+- **`tests/retrofit-smoke.test.sh`**: initial baseline, idempotency, ruleset
+  upgrade and the refusal to rewrite prose are now tested instead of assumed.
+  The upgrade path is the one that will run unattended on repositories that
+  predate the standard.
+
+### Changed
+- **`AGENTS.template.md` is a ≤80-line project skeleton**: front-matter carries
+  `class`, `staging` and `production`, so the pipeline can tell a service from
+  a content repository and choose the right protection contract instead of
+  guessing. The three non-negotiables stay; the rest is routing, not prose.
+- **`retrofit.sh` only scaffolds `docs/adr` and `docs/plans`**: `docs/ideas/`
+  and `docs/architecture/` were promises with nothing in them, and a scaffold
+  that creates empty directories teaches the wrong lesson. Localization is
+  opt-in (`--with-localization`).
+- **`retrofit.sh --upgrade-ruleset`**: bumps the marker, removes retired empty
+  directories, refreshes hooks and tooling, and refuses to invent front-matter
+  for a prose file — a mechanical tool must not rewrite rules it did not write.
+  Idempotent: a second run changes nothing.
+- **Tooling is copied from `Agent`, never duplicated into `Template`**: two
+  copies of a budget script drift exactly like two copies of a rule. `TOOLS_DIR`
+  points at the Agent checkout.
+- **`pre-commit` enforces context budgets and the ADR index.**
+
+### Added
+- **ADR v2 format and a generated index**: the decision corpus had a template
+  that restated the same options twice and no index, so a reader had to open
+  every file to learn what was rejected and why. The format now carries
+  `decision`, `rejected` and `revisit_if` as mandatory one-liners in
+  front-matter (single-line `key: value`, parseable by shell tooling), merges
+  the duplicated pros/cons section, and adds supersede pointers.
+- **`scripts/adr-index.sh`**: generates `docs/adr/INDEX.md` and validates the
+  corpus — unique IDs, status vocabulary, dates, supersede symmetry, and index
+  freshness. Hand-maintained indexes drift on the first busy day, and a stale
+  index certifies decisions that no longer exist.
 
 ### Changed
 - **`build.yml` no longer skips `pull_request` events for docs**: a required
