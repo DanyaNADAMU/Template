@@ -25,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The upgrade path is the one that will run unattended on repositories that
   predate the standard.
 
+### Fixed
+- **The template repository no longer runs its own service pipeline.** The
+  caller `build.yml`/`release.yml`/`rollback.yml` lived under
+  `.github/workflows/` here, which made this content repository trigger a
+  container build for a `Containerfile` that does not exist. They moved to
+  `templates/workflows/` and `retrofit.sh` copies them from there.
+
 ### Changed
 - **`AGENTS.template.md` is a ≤80-line project skeleton**: front-matter carries
   `class`, `staging` and `production`, so the pipeline can tell a service from

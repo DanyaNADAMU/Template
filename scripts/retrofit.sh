@@ -78,7 +78,14 @@ copy_hooks() {
 }
 
 copy_wf() {
-    # Optional source files must not abort the run under `set -e`.
+    # Caller workflows live under templates/workflows: this repository is a
+    # content repo, and a build.yml at its own .github/workflows would run a
+    # container build for a Containerfile that does not exist here.
+    if [ -f "$TEMPLATE_DIR/templates/workflows/$1" ]; then
+        cp "$TEMPLATE_DIR/templates/workflows/$1" "$TARGET/.github/workflows/"
+        return 0
+    fi
+    # Repo-local workflows (ots-cron, protection-audit) execute here too.
     if [ -f "$TEMPLATE_DIR/.github/workflows/$1" ]; then
         cp "$TEMPLATE_DIR/.github/workflows/$1" "$TARGET/.github/workflows/"
     fi
