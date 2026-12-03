@@ -226,7 +226,7 @@ install_git_config
 
 if [ "$MODE" = "init" ] && [ ! -f "$TARGET/AGENTS.md" ]; then
     sed "s/^project: <Project>$/project: $(basename "$TARGET")/" \
-        "$TEMPLATE_DIR/AGENTS.md" > "$TARGET/AGENTS.md"
+        "$TEMPLATE_DIR/AGENTS.template.md" > "$TARGET/AGENTS.md"
     echo "  [+] AGENTS.md skeleton — fill in the bracketed sections"
 fi
 
