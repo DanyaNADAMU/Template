@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`staging-gate` and `changelog-guard` jobs in `build.yml`**: "only tested
+  code reaches `main`" and "document the change when you make it" were
+  documented invariants with no enforcement. Both are now required status
+  checks; the gate is keyed to the PR head SHA, so a later push cannot inherit
+  an earlier commit's staging proof.
+- **`rollback.yml`**: manual, tag-pinned restore of a previous production
+  release, invoked from the Actions UI with the incident reference.
+- **Two protection contracts** (`.github/protection-expected.service.json` and
+  `.github/protection-expected.content.json`): a service must require
+  `staging-gate` and `changelog-guard`; a content repository has nothing to
+  deploy and requiring them would wedge every PR. Retrofit copies the matching
+  preset to the live `protection-expected.json`.
+
+### Changed
+- **`build.yml` no longer skips `pull_request` events for docs**: a required
+  check that never runs stays "Expected" and blocks the merge forever. The
+  docs-only case is classified inside `staging-gate` instead, so the check
+  always reports a conclusion.
+- **Deploys declare their environment**: `environment: staging` on the staging
+  roll (with `evidence: true`) and `environment: production` on the release
+  roll. Without it GitHub records no deployment, which is what the gate and
+  `last_good` are built on.
+
 ### Changed
 - Workflow skeletons build images through the shared
   `Workflows/container-build.yml` catalog (lowercase GHCR name, layer

@@ -33,9 +33,10 @@ on:
   pull_request:
     branches:
       - main
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
+    # No paths-ignore here on purpose: the required `staging-gate` check must
+    # report a conclusion on every PR. A check that never runs stays
+    # "Expected" and blocks the merge forever; docs-only PRs are classified
+    # inside the gate instead.
   workflow_dispatch:
 
 concurrency:
@@ -67,12 +68,46 @@ jobs:
     # Feature branches deploy to staging for validation; main is
     # released to production via tags in release.yml instead.
     if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    # `environment: staging` creates the Deployment record the staging gate
+    # checks by head SHA; `evidence: true` attaches the artifact that proves
+    # the roll was observed, not merely executed.
     uses: Danyanadamu/Workflows/.github/workflows/deploy.yml@v1
     with:
       host: ${{ vars.STAGING_HOST }}
       port: ${{ vars.STAGING_PORT }}
       user: agent
       image: ${{ needs.build.outputs.image_ref }}
+      environment: staging
+      evidence: true
     secrets:
       deploy_key: ${{ secrets.STAGING_DEPLOY_KEY }}
       host_key: ${{ secrets.STAGING_DEPLOY_HOST_KEY }}
+
+  staging-gate:
+    # The merge gate. Keyed to the PR head SHA, so a later push cannot inherit
+    # the previous commit's staging proof.
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      pull-requests: read
+    uses: Danyanadamu/Workflows/.github/workflows/staging-gate.yml@v1
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+      head_sha: ${{ github.event.pull_request.head.sha }}
+      class: service
+
+  changelog-guard:
+    # Author-time CHANGELOG obligation: the release precheck only proves the
+    # section exists, long after the author forgot what changed.
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: Danyanadamu/Workflows/.github/workflows/changelog-guard.yml@v1
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+      base_sha: ${{ github.event.pull_request.base.sha }}
+      head_sha: ${{ github.event.pull_request.head.sha }}
+      class: service
