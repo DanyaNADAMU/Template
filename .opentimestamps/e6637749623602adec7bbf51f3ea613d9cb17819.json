@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "source_commit": "e6637749623602adec7bbf51f3ea613d9cb17819",
+  "git_object_format": "sha1",
+  "payload_format": "git-commit-id-v1",
+  "submitted_at": "2026-12-07T12:43:46Z",
+  "proof": "e6637749623602adec7bbf51f3ea613d9cb17819.ots",
+  "source_ref": "refs/heads/feat/5BB4A5-hooks",
+  "triggers": [
+    "max_age"
+  ]
+}
