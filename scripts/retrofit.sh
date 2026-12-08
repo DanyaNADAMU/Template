@@ -55,9 +55,15 @@ fi
 # --- git identity, hooks and signing ---------------------------------------
 
 install_git_config() {
-    key="${HOME}/.ssh/danya-git.pub"
-    [ -f "$key" ] || key="${HOME}/.ssh/private/danya-git.pub"
-    if [ ! -f "$key" ]; then
+    # Three layouts exist: a bare `~/.ssh`, a public/ sibling beside private/
+    # (the agent image), and a workstation where only the public half was copied.
+    key=""
+    for candidate in "${HOME}/.ssh/danya-git.pub" \
+                     "${HOME}/.ssh/public/danya-git.pub" \
+                     "${HOME}/.ssh/private/danya-git.pub"; do
+        if [ -f "$candidate" ]; then key="$candidate"; break; fi
+    done
+    if [ -z "$key" ]; then
         echo "ERROR: danya-git public key not found under ~/.ssh" >&2
         exit 1
     fi
