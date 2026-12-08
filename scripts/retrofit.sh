@@ -90,6 +90,12 @@ install_git_config() {
             *) git config user.signingkey "$key" ;;
         esac
         git config gpg.ssh.allowedSignersFile .allowed_signers
+        # Proofs are only ever created for a commit on `main` (ADR-0007). The
+        # default is HEAD, so a stray `git ots run` inside a feature worktree
+        # would attest a commit that a squash-merge replaces — the proof then
+        # can never verify. Repo-local so a checkout outside the agent image
+        # gets the same protection.
+        git config ots.sourceref refs/heads/main
     )
 }
 

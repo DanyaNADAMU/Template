@@ -46,6 +46,8 @@ repo=$(new_repo fresh)
 [ -d "$repo/docs/ideas" ] && bad "retired ideas/ was scaffolded" || ok "no ideas/ scaffold"
 [ -f "$repo/.github/protection-expected.json" ] && ok "protection contract copied" || bad "protection contract missing"
 grep -q '^ruleset: 2$' "$repo/AGENTS.md" && ok "ruleset marker present" || bad "ruleset marker missing"
+[ "$(git -C "$repo" config ots.sourceref)" = "refs/heads/main" ] \
+    && ok "OTS source ref pinned to main" || bad "OTS source ref not pinned"
 
 # second run changes nothing (files, not git state, since the repo is uncommitted)
 before=$(find "$repo" -path "$repo/.git" -prune -o -type f -print | sort | xargs md5sum | md5sum)
