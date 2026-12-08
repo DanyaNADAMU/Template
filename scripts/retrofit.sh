@@ -31,7 +31,10 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-[ -n "$TARGET" ] && [ -d "$TARGET/.git" ] || {
+# `.git` is a directory in a primary checkout and a `gitdir:` file in a linked
+# worktree. Both are the repository; refusing the worktree would force the
+# upgrade into the one place the rules forbid writing.
+[ -n "$TARGET" ] && [ -e "$TARGET/.git" ] || {
     echo "Usage: $0 <repo> [--class service|artifact|content] [--with-localization]" >&2
     echo "       $0 <repo> --upgrade-ruleset [--ruleset N]" >&2
     exit 2
