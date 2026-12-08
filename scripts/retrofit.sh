@@ -73,7 +73,21 @@ install_git_config() {
         git config commit.gpgsign true
         git config tag.gpgsign true
         git config gpg.format ssh
-        git config user.signingkey "$key"
+        # SSH signing reads the *private* key directly; a `.pub` path only works
+        # when an agent holds the key, and in the agent image it does not — the
+        # upgrade then wrote a config whose next commit failed to sign.
+        case "$key" in
+            *.pub)
+                private="${key%.pub}"
+                private="${private%/public/}/private/$(basename "${private}")"
+                if [ -f "$private" ]; then
+                    git config user.signingkey "$private"
+                else
+                    git config user.signingkey "$key"
+                fi
+                ;;
+            *) git config user.signingkey "$key" ;;
+        esac
         git config gpg.ssh.allowedSignersFile .allowed_signers
     )
 }
