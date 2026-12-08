@@ -101,7 +101,28 @@ copy_hooks() {
     chmod +x "$TARGET/.githooks/"*
 }
 
+# Workflows this script owns outright: pure infrastructure that carries no
+# project knowledge, so a stale copy is a defect rather than a local decision.
+WF_OWNED="ots-cron.yml protection-audit.yml"
+
+wf_owned() {
+    for owned in $WF_OWNED; do
+        [ "$owned" = "$1" ] && return 0
+    done
+    return 1
+}
+
 copy_wf() {
+    # In an upgrade the repository already has a pipeline that its own jobs
+    # depend on — gitleaks, tests, a resolve step, a hand-written deploy.
+    # Overwriting it with the skeleton deletes real work and cannot be undone
+    # by a second run, so only the owned workflows are refreshed; the rest are
+    # added when absent and otherwise left alone.
+    dest="$TARGET/.github/workflows/$1"
+    if [ "$MODE" = "upgrade" ] && [ -f "$dest" ] && ! wf_owned "$1"; then
+        echo "  [=] $1 kept (project pipeline, not a template file)"
+        return 0
+    fi
     # Caller workflows live under templates/workflows: this repository is a
     # content repo, and a build.yml at its own .github/workflows would run a
     # container build for a Containerfile that does not exist here.
@@ -124,7 +145,7 @@ copy_workflows() {
         copy_wf build.yml
         copy_wf release.yml
         copy_wf rollback.yml
-        echo "  [+] build/release/rollback/ots-cron workflows (container service)"
+        echo "  [+] build/release/rollback workflows (container service)"
     else
         echo "  [+] ots-cron workflow only (no container image)"
     fi

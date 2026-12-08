@@ -74,6 +74,19 @@ printf '# real work\n' > "$repo/docs/ideas/proposal.md"
 "$RETROFIT" "$repo" --upgrade-ruleset >/dev/null
 [ -f "$repo/docs/ideas/proposal.md" ] && ok "non-empty ideas/ preserved" || bad "content deleted"
 
+# an upgrade never overwrites a project's own pipeline, but does refresh the
+# infrastructure workflows that carry no project knowledge
+repo=$(new_repo keep-pipeline)
+printf -- '---\nproject: keep\nruleset: 1\n---\n\n# Rules\n' > "$repo/AGENTS.md"
+printf 'FROM scratch\n' > "$repo/Containerfile"
+mkdir -p "$repo/.github/workflows"
+printf 'name: real pipeline\njobs:\n  gitleaks: {}\n' > "$repo/.github/workflows/build.yml"
+printf 'name: stale cron\n' > "$repo/.github/workflows/ots-cron.yml"
+"$RETROFIT" "$repo" --upgrade-ruleset >/dev/null
+grep -q 'gitleaks' "$repo/.github/workflows/build.yml" && ok "project pipeline preserved" || bad "project pipeline overwritten"
+grep -q 'name: stale cron' "$repo/.github/workflows/ots-cron.yml" && bad "owned workflow not refreshed" || ok "owned workflow refreshed"
+[ -f "$repo/.github/workflows/release.yml" ] && ok "missing workflow added" || bad "missing workflow not added"
+
 # upgrade refuses to invent front-matter for a prose file
 repo=$(new_repo no-fm)
 printf '# Rules without front-matter\n\nSomething long enough to be prose.\n' > "$repo/AGENTS.md"
