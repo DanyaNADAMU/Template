@@ -78,8 +78,9 @@ install_git_config() {
         # upgrade then wrote a config whose next commit failed to sign.
         case "$key" in
             *.pub)
-                private="${key%.pub}"
-                private="${private%/public/}/private/$(basename "${private}")"
+                # `~/.ssh/public/x.pub` -> `~/.ssh/private/x`; any other layout
+                # keeps the public path, which an agent-based setup expects.
+                private=$(printf '%s' "${key%.pub}" | sed 's#/public/#/private/#')
                 if [ -f "$private" ]; then
                     git config user.signingkey "$private"
                 else
