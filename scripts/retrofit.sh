@@ -182,7 +182,10 @@ copy_scripts() {
 
 copy_docs() {
     mkdir -p "$TARGET/docs/adr" "$TARGET/docs/plans"
-    [ -f "$TARGET/docs/adr/template.md" ] || cp "$TEMPLATE_DIR/docs/adr/template.md" "$TARGET/docs/adr/"
+    # The ADR template is an owned baseline file: a stale v1 template produces
+    # records that fail `adr-index.sh --check` at commit time, so upgrades
+    # refresh it outright (same rule as WF_OWNED workflows).
+    cp "$TEMPLATE_DIR/docs/adr/template.md" "$TARGET/docs/adr/"
     [ -f "$TARGET/docs/adr/README.md" ] || cp "$TEMPLATE_DIR/docs/adr/README.md" "$TARGET/docs/adr/"
     [ -f "$TARGET/docs/plans/README.md" ] || printf '# Active plans\n\nOne file per multi-step change: `YYYY-MM-DD-<slug>.md`.\n' > "$TARGET/docs/plans/README.md"
     if [ "$LOCALIZATION" -eq 1 ]; then

@@ -84,9 +84,14 @@ printf 'FROM scratch\n' > "$repo/Containerfile"
 mkdir -p "$repo/.github/workflows"
 printf 'name: real pipeline\njobs:\n  gitleaks: {}\n' > "$repo/.github/workflows/build.yml"
 printf 'name: stale cron\n' > "$repo/.github/workflows/ots-cron.yml"
+mkdir -p "$repo/docs/adr"
+printf '# ADR-[NUMBER]: Old v1 template\n\n* **Status**: Proposed\n' > "$repo/docs/adr/template.md"
+printf '# Custom ADR README\n' > "$repo/docs/adr/README.md"
 "$RETROFIT" "$repo" --upgrade-ruleset >/dev/null
 grep -q 'gitleaks' "$repo/.github/workflows/build.yml" && ok "project pipeline preserved" || bad "project pipeline overwritten"
 grep -q 'name: stale cron' "$repo/.github/workflows/ots-cron.yml" && bad "owned workflow not refreshed" || ok "owned workflow refreshed"
+grep -q '^id: ADR-0000$' "$repo/docs/adr/template.md" && ok "stale ADR template refreshed" || bad "stale ADR template not refreshed"
+grep -q 'Custom ADR README' "$repo/docs/adr/README.md" && ok "existing ADR README preserved" || bad "existing ADR README overwritten"
 [ -f "$repo/.github/workflows/release.yml" ] && ok "missing workflow added" || bad "missing workflow not added"
 
 # upgrade refuses to invent front-matter for a prose file

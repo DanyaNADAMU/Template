@@ -26,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   predate the standard.
 
 ### Fixed
+- **ADR template upgraded to v2 front-matter and owned by `retrofit.sh`**:
+  `docs/adr/template.md` now matches the single-line front-matter format read by
+  `scripts/adr-index.sh` (`id`, `title`, `status`, `date`, `deciders`, `tags`,
+  `supersedes`, `superseded_by`, `decision`, `rejected`, `revisit_if`), and
+  `retrofit.sh` refreshes it unconditionally during upgrades so stale v1
+  templates no longer break `adr-index.sh --check` on new records.
 - **The template repository no longer runs its own service pipeline.** The
   caller `build.yml`/`release.yml`/`rollback.yml` lived under
   `.github/workflows/` here, which made this content repository trigger a
