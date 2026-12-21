@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   predate the standard.
 
 ### Fixed
+- **Template `build.yml` grants `checks: read` and pins `staging-gate.yml@v1.3.0`**:
+  rules-only PRs need `checks: read` on `GITHUB_TOKEN` to query `check-runs`
+  without HTTP 403 (`Workflows#19`, tag `v1.3.0`).
 - **ADR template upgraded to v2 front-matter and owned by `retrofit.sh`**:
   `docs/adr/template.md` now matches the single-line front-matter format read by
   `scripts/adr-index.sh` (`id`, `title`, `status`, `date`, `deciders`, `tags`,
