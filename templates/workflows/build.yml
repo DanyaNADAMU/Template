@@ -90,9 +90,10 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read
       deployments: read
       pull-requests: read
-    uses: Danyanadamu/Workflows/.github/workflows/staging-gate.yml@v1
+    uses: Danyanadamu/Workflows/.github/workflows/staging-gate.yml@v1.3.0
     with:
       pr_number: ${{ github.event.pull_request.number }}
       head_sha: ${{ github.event.pull_request.head.sha }}
