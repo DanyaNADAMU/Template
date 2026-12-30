@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **`retrofit.sh` copies `.allowed_signers` and a baseline `.gitignore`.** It
+  already pointed `gpg.ssh.allowedSignersFile` at `.allowed_signers` and then
+  never copied the file, so a repository bootstrapped from the template accepted
+  signatures it could not verify ("No principal matched") and committed build
+  output on its first build. Found while creating the `Design` repository; the
+  smoke test now asserts both files exist after an initial baseline.
+
 ### Added
 - **`LICENSE`: MIT.** The baseline ships no licence, so every repository
   retrofitted from it started unclassified. `retrofit.sh` copies files rather

@@ -46,6 +46,8 @@ repo=$(new_repo fresh)
 [ -d "$repo/docs/ideas" ] && bad "retired ideas/ was scaffolded" || ok "no ideas/ scaffold"
 [ -f "$repo/.github/protection-expected.json" ] && ok "protection contract copied" || bad "protection contract missing"
 [ -f "$repo/LICENSE" ] && ok "baseline LICENSE copied" || bad "baseline LICENSE missing"
+[ -f "$repo/.allowed_signers" ] && ok "signature trust list copied" || bad "signature trust list missing"
+[ -f "$repo/.gitignore" ] && ok "baseline .gitignore copied" || bad "baseline .gitignore missing"
 grep -q '^ruleset: 2$' "$repo/AGENTS.md" && ok "ruleset marker present" || bad "ruleset marker missing"
 [ "$(git -C "$repo" config ots.sourceref)" = "refs/heads/main" ] \
     && ok "OTS source ref pinned to main" || bad "OTS source ref not pinned"
