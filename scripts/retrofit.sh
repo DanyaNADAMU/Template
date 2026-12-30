@@ -213,6 +213,16 @@ copy_changelog_if_absent() {
     echo "  [+] initial CHANGELOG.md"
 }
 
+# A repository with no licence file is all-rights-reserved by default while
+# reading as an oversight, and GitHub cannot classify it. The baseline answer is
+# MIT; a repository of another class replaces the file, and an existing licence
+# is never overwritten (Agent ADR-0009).
+copy_license_if_absent() {
+    [ -f "$TARGET/LICENSE" ] && return 0
+    cp "$TEMPLATE_DIR/LICENSE" "$TARGET/LICENSE"
+    echo "  [+] initial LICENSE (MIT) — replace it if this repository is private or a network service"
+}
+
 # --- ruleset front-matter ---------------------------------------------------
 
 ruleset_state() {
@@ -282,6 +292,7 @@ copy_scripts
 copy_docs
 copy_workflows
 copy_changelog_if_absent
+copy_license_if_absent
 remove_empty_retired_dirs
 install_git_config
 

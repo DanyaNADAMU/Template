@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`LICENSE`: MIT.** The baseline ships no licence, so every repository
+  retrofitted from it started unclassified. `retrofit.sh` copies files rather
+  than licences, so the text is a starting point a repository of another class
+  replaces — the classes are fixed in `Agent` ADR-0009.
 - **`staging-gate` and `changelog-guard` jobs in `build.yml`**: "only tested
   code reaches `main`" and "document the change when you make it" were
   documented invariants with no enforcement. Both are now required status
