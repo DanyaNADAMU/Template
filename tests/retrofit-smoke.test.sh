@@ -45,6 +45,7 @@ repo=$(new_repo fresh)
 [ -x "$repo/.githooks/pre-commit" ] && ok "hook installed" || bad "hook missing"
 [ -d "$repo/docs/ideas" ] && bad "retired ideas/ was scaffolded" || ok "no ideas/ scaffold"
 [ -f "$repo/.github/protection-expected.json" ] && ok "protection contract copied" || bad "protection contract missing"
+[ -f "$repo/LICENSE" ] && ok "baseline LICENSE copied" || bad "baseline LICENSE missing"
 grep -q '^ruleset: 2$' "$repo/AGENTS.md" && ok "ruleset marker present" || bad "ruleset marker missing"
 [ "$(git -C "$repo" config ots.sourceref)" = "refs/heads/main" ] \
     && ok "OTS source ref pinned to main" || bad "OTS source ref not pinned"
@@ -93,6 +94,12 @@ grep -q 'name: stale cron' "$repo/.github/workflows/ots-cron.yml" && bad "owned 
 grep -q '^id: ADR-0000$' "$repo/docs/adr/template.md" && ok "stale ADR template refreshed" || bad "stale ADR template not refreshed"
 grep -q 'Custom ADR README' "$repo/docs/adr/README.md" && ok "existing ADR README preserved" || bad "existing ADR README overwritten"
 [ -f "$repo/.github/workflows/release.yml" ] && ok "missing workflow added" || bad "missing workflow not added"
+
+# an existing licence is a project decision and is never overwritten
+repo=$(new_repo keep-license)
+printf 'Proprietary. All rights reserved.\n' > "$repo/LICENSE"
+"$RETROFIT" "$repo" >/dev/null
+grep -q 'Proprietary' "$repo/LICENSE" && ok "existing LICENSE preserved" || bad "existing LICENSE overwritten"
 
 # upgrade refuses to invent front-matter for a prose file
 repo=$(new_repo no-fm)
