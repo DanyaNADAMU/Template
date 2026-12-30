@@ -223,6 +223,28 @@ copy_license_if_absent() {
     echo "  [+] initial LICENSE (MIT) — replace it if this repository is private or a network service"
 }
 
+# `install_git_config` points `gpg.ssh.allowedSignersFile` at `.allowed_signers`
+# and `core.hooksPath` at `.githooks`. Both are only true if the files are there:
+# a fresh repository whose trust list is missing shows every signature as
+# "No principal matched" while still accepting it, which is the worst of both
+# outcomes. The trust anchors are therefore owned baseline files, copied on init
+# and refreshed on upgrade.
+copy_trust_anchors() {
+    [ -f "$TEMPLATE_DIR/.allowed_signers" ] || {
+        echo "ERROR: $TEMPLATE_DIR/.allowed_signers is missing" >&2
+        exit 1
+    }
+    cp "$TEMPLATE_DIR/.allowed_signers" "$TARGET/.allowed_signers"
+    echo "  [+] .allowed_signers (commit signature trust list)"
+    # A repository with no ignore file commits build output on its first build.
+    # Unlike the trust list this is never refreshed: what to ignore is a local
+    # decision once the repository exists.
+    if [ ! -f "$TARGET/.gitignore" ] && [ -f "$TEMPLATE_DIR/.gitignore" ]; then
+        cp "$TEMPLATE_DIR/.gitignore" "$TARGET/.gitignore"
+        echo "  [+] .gitignore (baseline)"
+    fi
+}
+
 # --- ruleset front-matter ---------------------------------------------------
 
 ruleset_state() {
@@ -293,6 +315,7 @@ copy_docs
 copy_workflows
 copy_changelog_if_absent
 copy_license_if_absent
+copy_trust_anchors
 remove_empty_retired_dirs
 install_git_config
 
